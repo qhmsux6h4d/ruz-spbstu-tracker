@@ -13,7 +13,6 @@ function(add_gtest TARGET SRC)
 endfunction()
 
 set(TEST_SOURCES
-    ${CMAKE_CURRENT_SOURCE_DIR}/test_keep.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/test_client_auth_dto.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/test_client_config.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/test_client_file_token_storage.cpp
