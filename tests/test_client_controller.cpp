@@ -55,7 +55,8 @@ TEST_F(ClientControllerTest, InitialStateDescribesConfig) {
 }
 
 TEST_F(ClientControllerTest, ShowsPathOfFileStorage) {
-  const auto path = std::filesystem::temp_directory_path() / "ruz-controller-test" / "token";
+  const auto path =
+      std::filesystem::temp_directory_path() / "ruz-controller-test" / "token";
   auto file_storage = std::make_shared<client::FileTokenStorage>(path);
   client::ClientController file_controller(make_config(), file_storage, async);
 
