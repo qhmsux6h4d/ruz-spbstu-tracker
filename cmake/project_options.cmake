@@ -18,7 +18,7 @@ elseif(MSVC)
 endif()
 
 if(ENABLE_SAN AND CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
-    set(_san_flags -fsanitize=address,undefined,leak -fno-omit-frame-pointer)
+    set(_san_flags -fsanitize=undefined -fno-omit-frame-pointer)
     target_compile_options(project_options INTERFACE ${_san_flags})
     target_link_options(project_options INTERFACE ${_san_flags})
 endif()

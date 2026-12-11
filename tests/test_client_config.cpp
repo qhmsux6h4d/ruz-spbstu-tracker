@@ -9,7 +9,6 @@
 
 namespace {
 
-  // Parses the arguments as if the program was started as `client <args...>`.
   client::ClientConfig parse(std::initializer_list<const char*> args) {
     std::vector<const char*> argv{ "client" };
     argv.insert(argv.end(), args.begin(), args.end());
@@ -27,7 +26,8 @@ TEST(ClientConfig, HasDefaultsWithoutArguments) {
 }
 
 TEST(ClientConfig, ParsesLongOptions) {
-  auto config = parse({ "--host", "example.org", "--port", "9090", "--username", "kate" });
+  auto config =
+      parse({ "--host", "example.org", "--port", "9090", "--username", "kate" });
   EXPECT_EQ(config.host, "example.org");
   EXPECT_EQ(config.port, 9090);
   EXPECT_EQ(config.username, "kate");

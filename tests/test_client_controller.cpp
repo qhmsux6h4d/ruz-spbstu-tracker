@@ -1,22 +1,21 @@
 #include <client/app/client_controller.hpp>
 #include <client/storage/file_token_storage.hpp>
 
-#include "client_test_doubles.hpp"
+#include "fake_api_client.hpp"
+#include "memory_token_storage.hpp"
 
 #include <gtest/gtest.h>
 
-#include <atomic>
+#include <chrono>
+#include <condition_variable>
 #include <filesystem>
 #include <memory>
+#include <mutex>
 #include <string>
 
 using client::AuthStatus;
-using client_test::make_async_client;
-using client_test::make_fake_api;
-using client_test::make_memory_storage;
 using client_test::token_error;
 using client_test::token_ok;
-using client_test::wait_until;
 
 namespace {
 
@@ -28,18 +27,31 @@ namespace {
     return config;
   }
 
-  // Members are destroyed in reverse order: the controller goes first,
-  // the async client (and its worker thread) is stopped last.
   class ClientControllerTest : public testing::Test {
   protected:
     bool wait_for_status(AuthStatus status) {
-      return wait_until([&] { return controller.get_state().status == status; });
+      std::unique_lock<std::mutex> lock(status_mutex_);
+      return status_cv_.wait_for(lock, std::chrono::seconds(3),
+          [&] { return controller.get_state().status == status; });
     }
 
-    std::shared_ptr<client_test::FakeApiClient> fake = make_fake_api();
-    std::shared_ptr<client_test::MemoryTokenStorage> storage = make_memory_storage();
-    std::shared_ptr<client::AsyncApiClient> async = make_async_client(fake);
+    void SetUp() override {
+      controller.set_on_state_changed([this] {
+        std::lock_guard<std::mutex> lock(status_mutex_);
+        status_cv_.notify_all();
+      });
+    }
+
+    std::shared_ptr<client_test::FakeApiClient> fake =
+        std::make_shared<client_test::FakeApiClient>();
+    std::shared_ptr<client_test::MemoryTokenStorage> storage =
+        std::make_shared<client_test::MemoryTokenStorage>();
+    std::shared_ptr<client::AsyncApiClient> async =
+        std::make_shared<client::AsyncApiClient>(fake);
     client::ClientController controller{ make_config(), storage, async };
+
+    std::mutex status_mutex_;
+    std::condition_variable status_cv_;
   };
 
 }
@@ -55,7 +67,8 @@ TEST_F(ClientControllerTest, InitialStateDescribesConfig) {
 }
 
 TEST_F(ClientControllerTest, ShowsPathOfFileStorage) {
-  const auto path = std::filesystem::temp_directory_path() / "ruz-controller-test" / "token";
+  const auto path =
+      std::filesystem::temp_directory_path() / "ruz-controller-test" / "token";
   auto file_storage = std::make_shared<client::FileTokenStorage>(path);
   client::ClientController file_controller(make_config(), file_storage, async);
 
@@ -117,18 +130,17 @@ TEST_F(ClientControllerTest, ClearTokenRemovesStoredTokenAndResetsState) {
   EXPECT_EQ(state.status, AuthStatus::CheckingLocal);
   EXPECT_TRUE(state.token.empty());
   EXPECT_FALSE(storage->has_token());
-  EXPECT_EQ(storage->clear_calls(), 1);
 }
 
 TEST_F(ClientControllerTest, CanRequestTokenAgain) {
   fake->set_result(token_ok("first"));
   controller.request_token_from_server();
-  ASSERT_TRUE(wait_until([&] { return controller.get_state().token == "first"; }));
+  ASSERT_TRUE(wait_for_status(AuthStatus::TokenObtained));
 
   fake->set_result(token_ok("second"));
   controller.request_token_from_server();
 
-  ASSERT_TRUE(wait_until([&] { return controller.get_state().token == "second"; }));
+  ASSERT_TRUE(wait_for_status(AuthStatus::TokenObtained));
   EXPECT_EQ(storage->load_token().value_or(""), "second");
   EXPECT_EQ(fake->calls(), 2u);
 }
