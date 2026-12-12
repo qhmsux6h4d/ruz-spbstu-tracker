@@ -37,7 +37,7 @@ namespace client {
     }
 
     int status = res->status;
-    if (status == expected_status || (expected_status == 200 && status == 201)) {
+    if (status == expected_status || (expected_status == 200 && status == 201) || (expected_status == 201 && status == 200)) {
       try {
         auto j = nlohmann::json::parse(res->body);
         return ApiResult<T>::ok(j.get<T>(), status);
@@ -66,7 +66,39 @@ namespace client {
     std::string body = nlohmann::json(req).dump();
 
     auto res = cli.Post("/api/v1/auth/token", body, "application/json");
-    return parse_json_response<common::AuthResponse>(res, 201);
+
+    if (!res) {
+      auto err_str = httplib::to_string(res.error());
+      return ApiResult<common::AuthResponse>::fail("Connection failed: " + err_str);
+    }
+
+    int status = res->status;
+
+    // Успешный ответ (200 OK или 201 Created)
+    if (status == 200 || status == 201) {
+      try {
+        auto j = nlohmann::json::parse(res->body);
+        common::AuthResponse auth_res = j.get<common::AuthResponse>();
+        if (auth_res.token.empty()) {
+          return ApiResult<common::AuthResponse>::fail("Server returned empty token", status);
+        }
+        return ApiResult<common::AuthResponse>::ok(std::move(auth_res), status);
+      } catch (const std::exception& e) {
+        return ApiResult<common::AuthResponse>::fail(
+            std::string("Failed to parse response JSON: ") + e.what(), status);
+      }
+    }
+
+    // Обработка ошибок сервера (400, 404, 500 и т.д.)
+    try {
+      auto j = nlohmann::json::parse(res->body);
+      if (j.contains("error")) {
+        return ApiResult<common::AuthResponse>::fail(j["error"].get<std::string>(), status);
+      }
+    } catch (...) {}
+
+    return ApiResult<common::AuthResponse>::fail(
+        "Server error (" + std::to_string(status) + "): " + res->body, status);
   }
 
   ApiResult<common::FavoritesResponse> HttpApiClient::get_favorites() {
