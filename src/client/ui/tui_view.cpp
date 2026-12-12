@@ -320,7 +320,7 @@ namespace client {
         tab_content,
     });
 
-    auto main_renderer = Renderer(main_container, [this, header, tab_content]() {
+    auto main_renderer = Renderer(main_container, [header, tab_content]() {
       return vbox({
           header->Render(),
           tab_content->Render() | flex,
