@@ -80,6 +80,14 @@ httplib::Server::Handler route(Tracker* tracker, int status, Handler handler) {
 }
 
 void register_tracker_routes(httplib::Server& http, Tracker* tracker) {
+    http.Get("/api/v1/search", route(tracker, 200,
+        [](Tracker& service, const httplib::Request& request) {
+            if (!request.has_param("q")) {
+                throw ApiError(400, "Search query parameter q is required");
+            }
+            return service.search(request.get_param_value("q"));
+        }));
+
     http.Get(R"(/api/v1/(groups|teachers)/([^/]+)/schedule)", route(tracker, 200,
         [](Tracker& service, const httplib::Request& request) {
             const Target target{request.matches[1] == "groups" ? "group" : "teacher",
@@ -119,6 +127,18 @@ void register_tracker_routes(httplib::Server& http, Tracker* tracker) {
     http.Get("/api/v1/changes", route(tracker, 200,
         [](Tracker& service, const httplib::Request& request) {
             return service.list_changes(username_from(request), since_from(request));
+        }));
+
+    http.Get("/api/v1/notifications", route(tracker, 200,
+        [](Tracker& service, const httplib::Request& request) {
+            return service.list_notifications(username_from(request));
+        }));
+
+    http.Post(R"(/api/v1/notifications/([^/]+)/read)", route(tracker, 200,
+        [](Tracker& service, const httplib::Request& request) {
+            service.mark_notification_read(username_from(request),
+                                           positive_id(request.matches[1].str()));
+            return Json{{"is_read", true}};
         }));
 }
 

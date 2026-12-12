@@ -16,6 +16,25 @@ std::string resource_path(const Target& target) {
     return "/api/v1/ruz/" + target.type + "s/" + std::to_string(target.id);
 }
 
+std::string encode_query(std::string_view value) {
+    constexpr char hex[] = "0123456789ABCDEF";
+    std::string encoded;
+    for (const auto byte : value) {
+        const auto character = static_cast<unsigned char>(byte);
+        if ((character >= 'a' && character <= 'z') ||
+            (character >= 'A' && character <= 'Z') ||
+            (character >= '0' && character <= '9') || character == '-' || character == '_' ||
+            character == '.' || character == '~') {
+            encoded.push_back(static_cast<char>(character));
+        } else {
+            encoded.push_back('%');
+            encoded.push_back(hex[character >> 4]);
+            encoded.push_back(hex[character & 0x0f]);
+        }
+    }
+    return encoded;
+}
+
 Json sorted_list(const Json& raw, std::string_view label) {
     auto values = Json::array();
     if (raw.is_null()) {
@@ -82,6 +101,33 @@ Date monday_of(Date date) {
 }
 
 RuzClient::RuzClient(std::string origin) : origin_(std::move(origin)) {}
+
+Json RuzClient::search(std::string_view type, std::string_view query) {
+    if (type != "group" && type != "teacher") {
+        throw ApiError(400, "Search type must be group or teacher");
+    }
+    const auto key = type == "group" ? "groups" : "teachers";
+    auto response = get("/api/v1/ruz/search/" + std::string(key) + "?q=" + encode_query(query));
+    if (!response.contains(key) || response.at(key).is_null()) {
+        return Json::array();
+    }
+    if (!response.at(key).is_array()) {
+        throw ApiError(502, "RUZ returned invalid search results");
+    }
+    Json results = Json::array();
+    try {
+        for (const auto& item : response.at(key)) {
+            results.push_back({
+                {"id", item.at("id")},
+                {"name", item.at(type == "group" ? "name" : "full_name")},
+                {"type", type}
+            });
+        }
+    } catch (const Json::exception&) {
+        throw ApiError(502, "RUZ returned invalid search results");
+    }
+    return results;
+}
 
 Json RuzClient::get(const std::string& path) {
     using namespace std::chrono_literals;

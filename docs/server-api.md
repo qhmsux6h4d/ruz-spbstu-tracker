@@ -15,14 +15,19 @@ DATABASE_URL='postgresql://postgres@localhost:5432/ruz_tracker' ./build/local/sr
 
 By default, the server listens on all network interfaces at port `8080`. Override the address and port with `--host` and `--port`, or set `SERVER_HOST` and `SERVER_PORT`. Without `DATABASE_URL`, token issuance remains available while the six database-backed endpoints return `503`.
 
+For example, `./build/local/src/server/server --port 8081` changes the listener port. Use `--host 127.0.0.1` to restrict the listener to the local machine.
+
 | Method and path | Parameters and result |
 |---|---|
+| `GET /api/v1/search?q=...` | Search groups and teachers by name. Returns objects with `id`, `name`, and `type`. |
 | `GET /api/v1/groups/{id}/schedule` | Group schedule. Optional inclusive `from` and `to` dates in `YYYY-MM-DD` format. |
 | `GET /api/v1/teachers/{id}/schedule` | Teacher schedule with the same date parameters. |
 | `GET /api/v1/favorites` | Returns the current user's favorites. |
 | `POST /api/v1/favorites` | JSON body with `type` (`group` or `teacher`) and `object_id` (ID in RUZ). Returns the created favorite including its `id`. |
 | `DELETE /api/v1/favorites/{id}` | Delete a favorite by the `id` returned when it was created. |
 | `GET /api/v1/changes` | Changes for the current user's favorites. Optional `since` date in UTC or RFC 3339 timestamp. |
+| `GET /api/v1/notifications` | Returns the current user's notifications, newest first. |
+| `POST /api/v1/notifications/{id}/read` | Marks one of the current user's notifications as read. |
 
 Pass the `X-Username` header when using favorites and change history. The token currently issued to the existing client is stored locally and is not used to authenticate these endpoints.
 
@@ -33,6 +38,8 @@ curl -H 'X-Username: student' -H 'Content-Type: application/json' \
   -d '{"type":"group","object_id":45429}' http://127.0.0.1:8080/api/v1/favorites
 curl -H 'X-Username: student' http://127.0.0.1:8080/api/v1/favorites
 curl -H 'X-Username: student' 'http://127.0.0.1:8080/api/v1/changes?since=2026-09-07'
+curl -H 'X-Username: student' http://127.0.0.1:8080/api/v1/notifications
+curl -X POST -H 'X-Username: student' http://127.0.0.1:8080/api/v1/notifications/1/read
 ```
 
 If dates are omitted, the server returns the current week in Saint Petersburg time. If `from` is set and `to` is omitted, the range ends on Sunday of that week. A request can cover up to 31 days.

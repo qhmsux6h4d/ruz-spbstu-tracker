@@ -158,10 +158,34 @@ Tracker::Tracker(std::string database_url, IRuzClient& ruz, std::chrono::seconds
             new_data jsonb,
             detected_at timestamptz NOT NULL DEFAULT clock_timestamp()
         );
+        CREATE TABLE IF NOT EXISTS tracker_notifications (
+            id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            username text NOT NULL REFERENCES tracker_users(username),
+            change_id bigint NOT NULL REFERENCES tracker_changes(id) ON DELETE CASCADE,
+            created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+            is_read boolean NOT NULL DEFAULT false,
+            UNIQUE (username, change_id)
+        );
+        CREATE INDEX IF NOT EXISTS tracker_notifications_user_idx
+            ON tracker_notifications (username, created_at DESC, id DESC);
         CREATE INDEX IF NOT EXISTS tracker_changes_target_date_idx
             ON tracker_changes (type, object_id, detected_at, id);
         COMMIT;
     )sql");
+}
+
+Json Tracker::search(std::string_view query) {
+    if (query.empty() || query.size() > 200) {
+        throw ApiError(400, "Search query must contain between 1 and 200 bytes");
+    }
+    auto results = Json::array();
+    for (const auto type : {std::string_view("group"), std::string_view("teacher")}) {
+        auto found = ruz_.search(type, query);
+        for (auto& item : found) {
+            results.push_back(std::move(item));
+        }
+    }
+    return results;
 }
 
 Json Tracker::refresh_week(const Target& target, Date week, bool force) {
@@ -200,10 +224,19 @@ Json Tracker::refresh_week(const Target& target, Date week, bool force) {
         const auto changes = compare_schedules(read_json(existing), lessons);
         if (!changes.empty()) {
             db.run(R"sql(
-                INSERT INTO tracker_changes (type, object_id, change_type, old_data, new_data)
-                SELECT $1, $2, change_type, old_data, new_data
-                FROM jsonb_to_recordset($3::jsonb)
-                    AS change(change_type text, old_data jsonb, new_data jsonb)
+                WITH new_changes AS (
+                    INSERT INTO tracker_changes (type, object_id, change_type, old_data, new_data)
+                    SELECT $1, $2, change_type, old_data, new_data
+                    FROM jsonb_to_recordset($3::jsonb)
+                        AS change(change_type text, old_data jsonb, new_data jsonb)
+                    RETURNING id
+                )
+                INSERT INTO tracker_notifications (username, change_id)
+                SELECT favorite.username, new_changes.id
+                FROM new_changes
+                JOIN tracker_favorites AS favorite
+                    ON favorite.type = $1 AND favorite.object_id = $2::bigint
+                ON CONFLICT (username, change_id) DO NOTHING
             )sql", {target_week[0], target_week[1], changes.dump()});
         }
     }
@@ -299,6 +332,39 @@ Json Tracker::list_changes(const std::string& username, const std::string& since
         WHERE favorite.username = $1
              AND change.detected_at >= COALESCE(NULLIF($2, '')::timestamptz, '-infinity')
     )sql", {username, since}));
+}
+
+Json Tracker::list_notifications(const std::string& username) {
+    DatabaseConnection db(database_url_);
+    db.run("INSERT INTO tracker_users VALUES ($1) ON CONFLICT DO NOTHING", {username});
+    return read_json(db.run(R"sql(
+        SELECT COALESCE(jsonb_agg(to_jsonb(notification) ORDER BY notification.created_at DESC,
+                                   notification.id DESC), '[]'::jsonb)
+        FROM (
+            SELECT notification.id, notification.change_id, notification.created_at,
+                   notification.is_read, change.type, change.object_id,
+                   change.change_type, change.old_data, change.new_data,
+                   change.detected_at
+            FROM tracker_notifications AS notification
+            JOIN tracker_changes AS change ON change.id = notification.change_id
+            WHERE notification.username = $1
+            ORDER BY notification.created_at DESC, notification.id DESC
+            LIMIT 200
+        ) AS notification
+    )sql", {username}));
+}
+
+void Tracker::mark_notification_read(const std::string& username, std::int64_t id) {
+    DatabaseConnection db(database_url_);
+    const auto updated = db.run(R"sql(
+        UPDATE tracker_notifications
+        SET is_read = true
+        WHERE username = $1 AND id = $2
+        RETURNING id
+    )sql", {username, std::to_string(id)});
+    if (PQntuples(updated.get()) == 0) {
+        throw ApiError(404, "Notification was not found");
+    }
 }
 
 void Tracker::poll_changes(const std::atomic_bool& stop) {

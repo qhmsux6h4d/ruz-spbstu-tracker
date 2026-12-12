@@ -33,6 +33,7 @@ Json compare_schedules(const Json& before, const Json& after);
 class IRuzClient {
 public:
     virtual ~IRuzClient() = default;
+    virtual Json search(std::string_view type, std::string_view query) = 0;
     virtual std::string name(const Target& target) = 0;
     virtual Json schedule(const Target& target, Date week) = 0;
 };
@@ -40,6 +41,7 @@ public:
 class RuzClient final : public IRuzClient {
 public:
     explicit RuzClient(std::string origin);
+    Json search(std::string_view type, std::string_view query) override;
     std::string name(const Target& target) override;
     Json schedule(const Target& target, Date week) override;
 
@@ -51,11 +53,14 @@ private:
 class Tracker {
 public:
     Tracker(std::string database_url, IRuzClient& ruz, std::chrono::seconds cache_ttl);
+    Json search(std::string_view query);
     Json get_schedule(const Target& target, Date from, Date to);
     Json list_favorites(const std::string& username);
     Json add_favorite(const std::string& username, const Target& target);
     void remove_favorite(const std::string& username, std::int64_t id);
     Json list_changes(const std::string& username, const std::string& since);
+    Json list_notifications(const std::string& username);
+    void mark_notification_read(const std::string& username, std::int64_t id);
     void poll_changes(const std::atomic_bool& stop);
 
 private:
