@@ -11,6 +11,25 @@ namespace client {
     port_(port),
     timeout_(timeout) {}
 
+  void HttpApiClient::set_auth_token(std::string token) {
+    std::lock_guard<std::mutex> lock(token_mutex_);
+    auth_token_ = std::move(token);
+  }
+
+  std::string HttpApiClient::get_auth_token() const {
+    std::lock_guard<std::mutex> lock(token_mutex_);
+    return auth_token_;
+  }
+
+  httplib::Headers HttpApiClient::make_headers() const {
+    httplib::Headers headers;
+    std::lock_guard<std::mutex> lock(token_mutex_);
+    if (!auth_token_.empty()) {
+      headers.emplace("Authorization", "Bearer " + auth_token_);
+    }
+    return headers;
+  }
+
   ApiResult<common::AuthResponse>
   HttpApiClient::request_token(std::string_view username) {
     httplib::Client cli(host_, port_);
@@ -21,6 +40,7 @@ namespace client {
     req.username = std::string(username);
     std::string body = nlohmann::json(req).dump();
 
+    // Запрос получения токена выполняется без заголовка Authorization
     auto res = cli.Post("/api/v1/auth/token", body, "application/json");
 
     if (!res) {

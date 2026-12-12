@@ -8,6 +8,7 @@
 #include <memory>
 #include <mutex>
 #include <queue>
+#include <string>
 #include <thread>
 
 namespace client {
@@ -19,8 +20,10 @@ namespace client {
     explicit AsyncApiClient(std::shared_ptr<IApiClient> sync_client);
     ~AsyncApiClient();
 
+    void set_auth_token(std::string token);
+    std::string get_auth_token() const;
+
     // Неблокирующий запуск запроса токена.
-    // callback будет вызван из фонового потока по завершении запроса.
     void request_token_async(std::string username, TokenCallback callback);
 
   private:

@@ -15,6 +15,14 @@ namespace client {
     }
   }
 
+  void AsyncApiClient::set_auth_token(std::string token) {
+    client_->set_auth_token(std::move(token));
+  }
+
+  std::string AsyncApiClient::get_auth_token() const {
+    return client_->get_auth_token();
+  }
+
   void AsyncApiClient::request_token_async(std::string username, TokenCallback callback) {
     {
       std::lock_guard<std::mutex> lock(queue_mutex_);

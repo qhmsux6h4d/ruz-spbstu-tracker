@@ -12,7 +12,6 @@ namespace client {
     state_.server_url = config_.host + ":" + std::to_string(config_.port);
     state_.username = config_.username;
 
-    // Если хранилище файловое, сохраняем путь для отображения в UI
     if (auto* file_storage = dynamic_cast<FileTokenStorage*>(storage_.get())) {
       state_.storage_path = file_storage->get_path().string();
     } else {
@@ -30,6 +29,7 @@ namespace client {
 
     auto token = storage_->load_token();
     if (token.has_value() && !token->empty()) {
+      api_->set_auth_token(*token);
       set_status(AuthStatus::TokenLoaded, "Найден сохранённый токен", *token);
     } else {
       set_status(AuthStatus::RequestingToken,
@@ -47,6 +47,7 @@ namespace client {
           if (res.is_ok()) {
             const std::string& token = res.data.token;
             if (storage_->save_token(token)) {
+              api_->set_auth_token(token);
               set_status(AuthStatus::TokenObtained,
                   "Токен успешно получен и сохранён на диск", token);
             } else {
@@ -61,7 +62,15 @@ namespace client {
 
   void ClientController::clear_token() {
     storage_->clear_token();
+    api_->set_auth_token("");
     set_status(AuthStatus::CheckingLocal, "Токен удалён из хранилища");
+  }
+
+  void ClientController::handle_unauthorized() {
+    clear_token();
+    set_status(AuthStatus::RequestingToken,
+        "Сессия устарела (401). Повторный запрос токена у сервера...");
+    request_token_from_server();
   }
 
   AppState ClientController::get_state() const {

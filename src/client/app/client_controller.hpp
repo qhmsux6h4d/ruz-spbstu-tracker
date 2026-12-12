@@ -35,17 +35,14 @@ namespace client {
     ClientController(ClientConfig config, std::shared_ptr<ITokenStorage> storage,
         std::shared_ptr<AsyncApiClient> api_client);
 
-    // Установить коллбэк для перерисовки UI при изменении состояния
     void set_on_state_changed(StateChangedCallback cb);
 
-    // Первоначальная проверка и старт логики
     void start();
-
-    // Запросить токен с сервера заново
     void request_token_from_server();
-
-    // Очистить токен из локального хранилища
     void clear_token();
+
+    // Обработка HTTP 401 Unauthorized (автоматический сброс и перезапрос токена)
+    void handle_unauthorized();
 
     AppState get_state() const;
 
