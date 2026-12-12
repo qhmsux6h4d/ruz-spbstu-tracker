@@ -60,6 +60,8 @@ namespace client {
         std::shared_ptr<AsyncApiClient> api_client,
         std::shared_ptr<IImportantLessonsStorage> important_storage = nullptr);
 
+    ~ClientController();
+
     void set_on_state_changed(StateChangedCallback cb);
 
     void start();
@@ -96,9 +98,9 @@ namespace client {
     std::shared_ptr<AsyncApiClient> api_;
     std::shared_ptr<IImportantLessonsStorage> important_storage_;
 
+    std::shared_ptr<std::atomic<bool>> alive_;
     mutable std::mutex state_mutex_;
     AppState state_;
     StateChangedCallback on_state_changed_;
   };
-
 }

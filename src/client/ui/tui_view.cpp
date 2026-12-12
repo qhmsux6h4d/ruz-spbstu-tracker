@@ -356,6 +356,7 @@ namespace client {
     });
 
     controller_->start();
+    controller_->refresh_data();
     screen_.Loop(global_handler);
   }
 

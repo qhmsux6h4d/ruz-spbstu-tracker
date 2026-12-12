@@ -2,8 +2,12 @@
 #include <client/storage/file_important_lessons_storage.hpp>
 #include <client/storage/file_token_storage.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include <memory>
+#include <string>
+#include <utility>
 
 namespace client {
 
@@ -58,7 +62,8 @@ namespace client {
     storage_(std::move(storage)),
     api_(std::move(api_client)),
     important_storage_(important_storage ? std::move(important_storage)
-                                        : std::make_shared<FileImportantLessonsStorage>()) {
+                                        : std::make_shared<FileImportantLessonsStorage>()),
+    alive_(std::make_shared<std::atomic<bool>>(true)) {
     state_.server_url = config_.host + ":" + std::to_string(config_.port);
     state_.username = config_.username;
 
@@ -66,6 +71,12 @@ namespace client {
       state_.storage_path = file_storage->get_path().string();
     } else {
       state_.storage_path = "In-memory / Custom";
+    }
+  }
+
+  ClientController::~ClientController() {
+    if (alive_) {
+      *alive_ = false;
     }
   }
 
@@ -90,7 +101,6 @@ namespace client {
     if (token.has_value() && !token->empty()) {
       api_->set_auth_token(*token);
       set_status(AuthStatus::TokenLoaded, "Найден сохранённый токен", *token);
-      refresh_data();
     } else {
       set_status(AuthStatus::RequestingToken,
           "Токен не найден. Запрос токена у сервера...");
@@ -103,14 +113,14 @@ namespace client {
         "Отправка запроса POST /api/v1/auth/token...");
 
     api_->request_token_async(config_.username,
-        [this](const ApiResult<common::AuthResponse>& res) {
+        [this, alive = alive_](const ApiResult<common::AuthResponse>& res) {
+          if (!*alive) return;
           if (res.is_ok()) {
             const std::string& token = res.data.token;
             if (storage_->save_token(token)) {
               api_->set_auth_token(token);
               set_status(AuthStatus::TokenObtained,
                   "Токен успешно получен и сохранён на диск", token);
-              refresh_data();
             } else {
               set_status(AuthStatus::Error,
                   "Токен получен, но не удалось записать в файл");
@@ -154,7 +164,8 @@ namespace client {
     }
     notify_state_changed();
 
-    api_->get_favorites_async([this](const ApiResult<common::FavoritesResponse>& res) {
+    api_->get_favorites_async([this, alive = alive_](const ApiResult<common::FavoritesResponse>& res) {
+      if (!*alive) return;
       if (res.is_ok()) {
         std::string auto_load_type;
         int64_t auto_load_id = 0;
@@ -191,7 +202,8 @@ namespace client {
   }
 
   void ClientController::load_catalog() {
-    api_->get_groups_async([this](const ApiResult<std::vector<common::FacultyGroupEntry>>& res) {
+    api_->get_groups_async([this, alive = alive_](const ApiResult<std::vector<common::FacultyGroupEntry>>& res) {
+      if (!*alive) return;
       if (res.is_ok()) {
         std::lock_guard<std::mutex> lock(state_mutex_);
         state_.faculties = res.data;
@@ -201,7 +213,8 @@ namespace client {
       }
     });
 
-    api_->get_teachers_async([this](const ApiResult<common::TeachersResponse>& res) {
+    api_->get_teachers_async([this, alive = alive_](const ApiResult<common::TeachersResponse>& res) {
+      if (!*alive) return;
       if (res.is_ok()) {
         std::lock_guard<std::mutex> lock(state_mutex_);
         state_.teachers = res.data.teachers;
@@ -232,7 +245,8 @@ namespace client {
     }
     notify_state_changed();
 
-    auto on_schedule_received = [this](const ApiResult<common::ScheduleResponse>& res) {
+    auto on_schedule_received = [this, alive = alive_](const ApiResult<common::ScheduleResponse>& res) {
+      if (!*alive) return;
       if (res.is_ok()) {
         {
           std::lock_guard<std::mutex> lock(state_mutex_);
@@ -305,7 +319,8 @@ namespace client {
   }
 
   void ClientController::add_favorite(std::string type, int64_t object_id) {
-    api_->add_favorite_async(type, object_id, [this](const ApiResult<common::FavoriteItem>& res) {
+    api_->add_favorite_async(type, object_id, [this, alive = alive_](const ApiResult<common::FavoriteItem>& res) {
+      if (!*alive) return;
       if (res.is_ok()) {
         load_favorites();
       } else if (res.status_code == 401) {
@@ -315,7 +330,8 @@ namespace client {
   }
 
   void ClientController::remove_favorite(int64_t favorite_id) {
-    api_->delete_favorite_async(favorite_id, [this](const ApiResult<bool>& res) {
+    api_->delete_favorite_async(favorite_id, [this, alive = alive_](const ApiResult<bool>& res) {
+      if (!*alive) return;
       if (res.is_ok()) {
         load_favorites();
       } else if (res.status_code == 401) {
