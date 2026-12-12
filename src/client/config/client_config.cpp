@@ -1,20 +1,20 @@
-#include "client_config.hpp"
+#include <client/config/client_config.hpp>
 
 #include <stdexcept>
 #include <string_view>
 
 namespace client {
 
-ClientConfig ClientConfig::parse(int argc, const char* const argv[]) {
+  ClientConfig ClientConfig::parse(int argc, const char* const argv[]) {
     ClientConfig config;
 
     for (int i = 1; i < argc; ++i) {
-        std::string_view arg = argv[i];
+      std::string_view arg = argv[i];
 
-        if (arg == "--help") {
-            config.show_help = true;
-            return config;
-        }
+      if (arg == "--help") {
+        config.show_help = true;
+        return config;
+      }
 
         auto require_value = [&](std::string_view opt_name) -> std::string_view {
             if (i + 1 >= argc) {
@@ -45,10 +45,13 @@ ClientConfig ClientConfig::parse(int argc, const char* const argv[]) {
         } else {
             throw std::invalid_argument("Неизвестный параметр: " + std::string(arg));
         }
+      } else {
+        throw std::invalid_argument("Unknown argument: " + std::string(arg));
+      }
     }
 
     return config;
-}
+  }
 
 void ClientConfig::print_help(std::ostream& os) {
     os << "Запуск: client [параметры]\n"

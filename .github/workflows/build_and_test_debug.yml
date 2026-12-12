@@ -24,6 +24,7 @@ jobs:
             ENABLE_TESTS=ON
             ENABLE_SAN=ON
             FETCH_DEPS=ON
+          build-args: -j
       - name: Upload Build Artifact
         uses: actions/upload-artifact@v4
         with:

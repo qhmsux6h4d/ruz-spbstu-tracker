@@ -21,7 +21,7 @@ target_compile_features(server_lib PUBLIC
 )
 
 target_include_directories(server_lib PUBLIC
-    ${CMAKE_CURRENT_SOURCE_DIR}
+    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src>
 )
 
 add_executable(server

@@ -16,6 +16,12 @@ set(TEST_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/test_auth_api.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/test_tracker.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/test_keep.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/test_client_auth_dto.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/test_client_config.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/test_client_file_token_storage.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/test_client_http_api_client.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/test_client_async_api_client.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/test_client_controller.cpp
 )
 
 foreach(TEST_FILE ${TEST_SOURCES})
