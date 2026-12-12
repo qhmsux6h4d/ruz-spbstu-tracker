@@ -1,8 +1,12 @@
 #pragma once
 
 #include <chrono>
+#include <cstdint>
 #include <mutex>
 #include <string>
+#include <string_view>
+#include <vector>
+
 #include <client/network/api_client.hpp>
 #include <httplib.h>
 
@@ -18,8 +22,21 @@ namespace client {
 
     ApiResult<common::AuthResponse> request_token(std::string_view username) override;
 
+    ApiResult<common::FavoritesResponse> get_favorites() override;
+    ApiResult<common::FavoriteItem> add_favorite(std::string_view type, int64_t object_id) override;
+    ApiResult<bool> delete_favorite(int64_t id) override;
+
+    ApiResult<common::ScheduleResponse> get_group_schedule(int64_t group_id, std::string_view date = "") override;
+    ApiResult<common::ScheduleResponse> get_teacher_schedule(int64_t teacher_id, std::string_view date = "") override;
+
+    ApiResult<std::vector<common::FacultyGroupEntry>> get_groups() override;
+    ApiResult<common::TeachersResponse> get_teachers() override;
+
   protected:
     httplib::Headers make_headers() const;
+
+    template <typename T>
+    ApiResult<T> parse_json_response(const httplib::Result& res, int expected_status = 200);
 
   private:
     std::string host_;
