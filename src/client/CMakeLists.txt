@@ -22,7 +22,7 @@ target_compile_features(client_lib PUBLIC
 )
 
 target_include_directories(client_lib PUBLIC
-    ${CMAKE_CURRENT_SOURCE_DIR}
+    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src>
 )
 
 add_executable(client

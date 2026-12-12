@@ -1,13 +1,13 @@
 #pragma once
 
-#include "token_storage.hpp"
+#include <client/storage/token_storage.hpp>
 
 #include <filesystem>
 
 namespace client {
 
-class FileTokenStorage : public ITokenStorage {
-public:
+  class FileTokenStorage : public ITokenStorage {
+  public:
     explicit FileTokenStorage(std::filesystem::path custom_path = {});
 
     std::optional<std::string> load_token() override;
@@ -21,8 +21,8 @@ public:
     // Автоматическое определение стандартного пути в зависимости от ОС
     static std::filesystem::path get_default_token_path();
 
-private:
+  private:
     std::filesystem::path path_;
-};
+  };
 
 }

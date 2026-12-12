@@ -34,6 +34,13 @@ add_dependency(
     v7.0.0
 )
 
+add_dependency(
+    libpqxx
+    libpqxx
+    https://github.com/jtv/libpqxx.git
+    8.0.2
+)
+
 if(ENABLE_TESTS)
     add_dependency(
         googletest
