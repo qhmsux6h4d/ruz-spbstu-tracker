@@ -7,6 +7,7 @@ target_link_libraries(server_lib PUBLIC
     common_lib
     httplib::httplib
     nlohmann_json::nlohmann_json
+    pqxx
 )
 
 target_compile_features(server_lib PUBLIC
@@ -14,7 +15,7 @@ target_compile_features(server_lib PUBLIC
 )
 
 target_include_directories(server_lib PUBLIC
-    ${CMAKE_CURRENT_SOURCE_DIR}
+    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src>
 )
 
 add_executable(server

@@ -6,11 +6,12 @@
 
 namespace client {
 
-class ITokenStorage {
-public:
+  class ITokenStorage {
+  public:
     virtual ~ITokenStorage() = default;
 
-    // Загрузить сохранённый токен. Возвращает std::nullopt, если файл не существует или пуст.
+    // Загрузить сохранённый токен. Возвращает std::nullopt, если файл не существует или
+    // пуст.
     virtual std::optional<std::string> load_token() = 0;
 
     // Сохранить токен на диск. Возвращает true при успехе.
@@ -21,6 +22,6 @@ public:
 
     // Проверить наличие непустого токена.
     virtual bool has_token() const = 0;
-};
+  };
 
 }
