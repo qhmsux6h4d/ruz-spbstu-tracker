@@ -364,8 +364,11 @@ namespace client {
       return false;
     });
 
-    controller_->start();
-    controller_->refresh_data();
+    screen_.Post([this]() {
+      controller_->start();
+      controller_->refresh_data();
+    });
+
     screen_.Loop(global_handler);
   }
 
