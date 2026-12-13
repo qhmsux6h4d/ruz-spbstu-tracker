@@ -11,9 +11,16 @@ function(add_dependency target_name pkg_name url tag)
     endif()
 endfunction()
 
-set(CMAKE_DISABLE_FIND_PACKAGE_ZLIB TRUE CACHE BOOL "" FORCE)
-set(CMAKE_DISABLE_FIND_PACKAGE_Brotli TRUE CACHE BOOL "" FORCE)
-set(HTTPLIB_REQUIRE_OPENSSL OFF CACHE BOOL "" FORCE)
+if(MSVC)
+    set(CMAKE_DISABLE_FIND_PACKAGE_ZLIB TRUE CACHE BOOL "" FORCE)
+    set(CMAKE_DISABLE_FIND_PACKAGE_Brotli TRUE CACHE BOOL "" FORCE)
+endif()
+
+if(BUILD_SERVER)
+    set(HTTPLIB_REQUIRE_OPENSSL ON CACHE BOOL "" FORCE)
+else()
+    set(HTTPLIB_REQUIRE_OPENSSL OFF CACHE BOOL "" FORCE)
+endif()
 
 add_dependency(
     nlohmann_json
