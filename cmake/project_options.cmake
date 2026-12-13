@@ -14,6 +14,7 @@ elseif(MSVC)
     target_compile_options(project_options INTERFACE
         $<$<COMPILE_LANGUAGE:CXX>:/W4>
         $<$<COMPILE_LANGUAGE:CXX>:/permissive->
+        $<$<COMPILE_LANGUAGE:CXX>:/utf-8>
     )
 endif()
 

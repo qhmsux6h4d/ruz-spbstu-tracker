@@ -11,7 +11,9 @@ function(add_dependency target_name pkg_name url tag)
     endif()
 endfunction()
 
-set(HTTPLIB_REQUIRE_OPENSSL ON CACHE BOOL "" FORCE)
+set(CMAKE_DISABLE_FIND_PACKAGE_ZLIB TRUE CACHE BOOL "" FORCE)
+set(CMAKE_DISABLE_FIND_PACKAGE_Brotli TRUE CACHE BOOL "" FORCE)
+set(HTTPLIB_REQUIRE_OPENSSL OFF CACHE BOOL "" FORCE)
 
 add_dependency(
     nlohmann_json
@@ -34,12 +36,14 @@ add_dependency(
     v7.0.0
 )
 
+if(BUILD_SERVER)
 add_dependency(
     libpqxx
     libpqxx
     https://github.com/jtv/libpqxx.git
     8.0.2
 )
+endif()
 
 if(ENABLE_TESTS)
     add_dependency(
