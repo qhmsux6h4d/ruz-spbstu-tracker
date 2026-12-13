@@ -1,7 +1,6 @@
 add_library(client_lib STATIC
     config/client_config.cpp
     storage/file_token_storage.cpp
-    storage/file_important_lessons_storage.cpp
     network/http_api_client.cpp
     network/async_api_client.cpp
     app/client_controller.cpp

@@ -7,11 +7,11 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_set>
 #include <vector>
 
 #include <client/config/client_config.hpp>
 #include <client/network/async_api_client.hpp>
-#include <client/storage/important_lessons_storage.hpp>
 #include <client/storage/token_storage.hpp>
 #include <common/directory_dto.hpp>
 #include <common/favorites_dto.hpp>
@@ -44,11 +44,12 @@ namespace client {
     std::string active_target_name;
 
     std::string current_date;
-
     std::optional<common::ScheduleResponse> current_schedule;
 
     std::vector<common::FacultyGroupEntry> faculties;
     std::vector<common::TeacherItem> teachers;
+
+    std::unordered_set<std::string> important_lessons;
   };
 
   class ClientController {
@@ -57,8 +58,7 @@ namespace client {
 
     ClientController(ClientConfig config,
         std::shared_ptr<ITokenStorage> storage,
-        std::shared_ptr<AsyncApiClient> api_client,
-        std::shared_ptr<IImportantLessonsStorage> important_storage = nullptr);
+        std::shared_ptr<AsyncApiClient> api_client);
 
     ~ClientController();
 
@@ -93,14 +93,17 @@ namespace client {
     void set_status(AuthStatus status, std::string message, std::string token = "");
     void notify_state_changed();
 
+    void load_important_from_file();
+    void save_important_to_file();
+
     ClientConfig config_;
     std::shared_ptr<ITokenStorage> storage_;
     std::shared_ptr<AsyncApiClient> api_;
-    std::shared_ptr<IImportantLessonsStorage> important_storage_;
 
     std::shared_ptr<std::atomic<bool>> alive_;
     mutable std::mutex state_mutex_;
     AppState state_;
     StateChangedCallback on_state_changed_;
   };
+
 }

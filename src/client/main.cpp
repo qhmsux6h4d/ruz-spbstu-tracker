@@ -2,7 +2,6 @@
 #include <client/config/client_config.hpp>
 #include <client/network/async_api_client.hpp>
 #include <client/network/http_api_client.hpp>
-#include <client/storage/file_important_lessons_storage.hpp>
 #include <client/storage/file_token_storage.hpp>
 #include <client/ui/tui_view.hpp>
 
@@ -18,12 +17,11 @@ int main(int argc, char* argv[]) {
     }
 
     auto token_storage = std::make_shared<client::FileTokenStorage>();
-    auto important_storage = std::make_shared<client::FileImportantLessonsStorage>();
     auto http_client = std::make_shared<client::HttpApiClient>(config.host, config.port);
     auto async_client = std::make_shared<client::AsyncApiClient>(http_client);
 
     auto controller = std::make_shared<client::ClientController>(
-        config, token_storage, async_client, important_storage);
+        config, token_storage, async_client);
 
     client::TuiView view(controller);
     view.run();

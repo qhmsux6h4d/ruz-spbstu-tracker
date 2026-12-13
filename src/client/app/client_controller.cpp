@@ -1,13 +1,15 @@
 #include <client/app/client_controller.hpp>
-#include <client/storage/file_important_lessons_storage.hpp>
 #include <client/storage/file_token_storage.hpp>
 
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace client {
 
@@ -26,7 +28,8 @@ namespace client {
 
     std::string shift_date_by_days(std::string_view date_str, int days) {
       int y = 0, m = 0, d = 0;
-      if (date_str.size() != 10 || std::sscanf(date_str.data(), "%d-%d-%d", &y, &m, &d) != 3) {
+      std::string s(date_str);
+      if (s.size() != 10 || std::sscanf(s.c_str(), "%d-%d-%d", &y, &m, &d) != 3) {
         auto now = std::chrono::system_clock::now();
         auto ymd = std::chrono::year_month_day(std::chrono::floor<std::chrono::days>(now));
         y = static_cast<int>(ymd.year());
@@ -56,13 +59,10 @@ namespace client {
 
   ClientController::ClientController(ClientConfig config,
       std::shared_ptr<ITokenStorage> storage,
-      std::shared_ptr<AsyncApiClient> api_client,
-      std::shared_ptr<IImportantLessonsStorage> important_storage) :
+      std::shared_ptr<AsyncApiClient> api_client) :
     config_(std::move(config)),
     storage_(std::move(storage)),
     api_(std::move(api_client)),
-    important_storage_(important_storage ? std::move(important_storage)
-                                        : std::make_shared<FileImportantLessonsStorage>()),
     alive_(std::make_shared<std::atomic<bool>>(true)) {
     state_.server_url = config_.host + ":" + std::to_string(config_.port);
     state_.username = config_.username;
@@ -72,6 +72,8 @@ namespace client {
     } else {
       state_.storage_path = "In-memory / Custom";
     }
+
+    load_important_from_file();
   }
 
   ClientController::~ClientController() {
@@ -341,13 +343,71 @@ namespace client {
   }
 
   bool ClientController::toggle_important_lesson(const common::LessonItem& lesson) {
-    bool now_important = important_storage_->toggle_important(lesson);
+    bool now_important = false;
+    {
+      std::lock_guard<std::mutex> lock(state_mutex_);
+      auto it = state_.important_lessons.find(lesson.subject);
+      if (it != state_.important_lessons.end()) {
+        state_.important_lessons.erase(it);
+        now_important = false;
+      } else {
+        state_.important_lessons.insert(lesson.subject);
+        now_important = true;
+      }
+    }
+    save_important_to_file();
     notify_state_changed();
     return now_important;
   }
 
   bool ClientController::is_lesson_important(const common::LessonItem& lesson) const {
-    return important_storage_->is_important(lesson);
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    return state_.important_lessons.find(lesson.subject) != state_.important_lessons.end();
+  }
+
+  void ClientController::load_important_from_file() {
+    auto* file_storage = dynamic_cast<FileTokenStorage*>(storage_.get());
+    if (!file_storage) return;
+
+    auto path = file_storage->get_path().parent_path() / "important.txt";
+    std::error_code ec;
+    if (!std::filesystem::exists(path, ec)) return;
+
+    std::ifstream file(path);
+    if (!file.is_open()) return;
+
+    std::string line;
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    while (std::getline(file, line)) {
+      if (!line.empty() && line.back() == '\r') {
+        line.pop_back();
+      }
+      if (!line.empty()) {
+        state_.important_lessons.insert(std::move(line));
+      }
+    }
+  }
+
+  void ClientController::save_important_to_file() {
+    auto* file_storage = dynamic_cast<FileTokenStorage*>(storage_.get());
+    if (!file_storage) return;
+
+    std::vector<std::string> subjects;
+    {
+      std::lock_guard<std::mutex> lock(state_mutex_);
+      subjects.assign(state_.important_lessons.begin(), state_.important_lessons.end());
+    }
+
+    auto path = file_storage->get_path().parent_path() / "important.txt";
+    std::error_code ec;
+    std::filesystem::create_directories(path.parent_path(), ec);
+
+    std::ofstream file(path, std::ios::trunc);
+    if (!file.is_open()) return;
+
+    for (const auto& subject : subjects) {
+      file << subject << "\n";
+    }
   }
 
   AppState ClientController::get_state() const {
