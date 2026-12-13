@@ -136,13 +136,36 @@ namespace client {
   }
 
   Component TuiView::create_schedule_tab() {
-    auto fav_container = Container::Vertical({});
+    auto btn_remove_fav = Button(" [X] Удалить из избранного ", [this]() {
+      auto state = controller_->get_state();
+      for (const auto& fav : state.favorites) {
+        if (fav.type == state.active_target_type && fav.object.id == state.active_target_id) {
+          controller_->remove_favorite(fav.id);
+          break;
+        }
+      }
+    });
 
-    auto renderer = Renderer(fav_container, [this, fav_container]() {
+    auto btn_toggle_important = Button(" [*] Отметить/снять важность первого занятия ", [this]() {
+      auto state = controller_->get_state();
+      if (state.current_schedule.has_value() && !state.current_schedule->days.empty()) {
+        for (const auto& day : state.current_schedule->days) {
+          if (!day.lessons.empty()) {
+            controller_->toggle_important_lesson(day.lessons.front());
+            break;
+          }
+        }
+      }
+    });
+
+    auto controls = Container::Horizontal({btn_remove_fav, btn_toggle_important});
+
+    return Renderer(controls, [this, controls]() {
       auto state = controller_->get_state();
 
+      // Левая колонка: Избранное
       Elements fav_elements;
-      fav_elements.push_back(text(" ИЗБРАННОЕ (⭐) ") | bold | color(Color::YellowLight));
+      fav_elements.push_back(text(" ИЗБРАННОЕ ") | bold | color(Color::YellowLight));
       fav_elements.push_back(separator());
 
       if (state.favorites.empty()) {
@@ -150,26 +173,10 @@ namespace client {
         fav_elements.push_back(text("Добавьте группу") | dim);
         fav_elements.push_back(text("во вкладке Каталог") | dim);
       } else {
-        fav_container->DetachAllChildren();
         for (const auto& fav : state.favorites) {
           bool is_active = (fav.type == state.active_target_type && fav.object.id == state.active_target_id);
 
-          auto btn_sel = Button((is_active ? "▶ " : "  ") + fav.object.name,
-              [this, t = fav.type, id = fav.object.id, n = fav.object.name]() {
-                controller_->select_target(t, id, n);
-              });
-
-          auto btn_del = Button("[✕]", [this, fid = fav.id]() {
-            controller_->remove_favorite(fid);
-          });
-
-          fav_container->Add(Container::Horizontal({btn_sel, btn_del}));
-
-          auto line = hbox({
-              btn_sel->Render() | flex,
-              btn_del->Render(),
-          });
-
+          auto line = text((is_active ? "> " : "  ") + fav.object.name);
           if (is_active) {
             line = line | color(Color::Green) | bold;
           }
@@ -177,14 +184,14 @@ namespace client {
         }
       }
 
-      auto left_panel = vbox(std::move(fav_elements)) | size(WIDTH, GREATER_THAN, 28) | border;
+      auto left_panel = vbox(std::move(fav_elements)) | size(WIDTH, GREATER_THAN, 24) | border;
 
       Elements days_elements;
       if (!state.current_schedule.has_value() || state.current_schedule->days.empty()) {
         if (state.is_loading) {
           days_elements.push_back(text("Загрузка расписания...") | dim | center);
         } else {
-          days_elements.push_back(text("Нет данных расписания. Выберите объект из избранного или каталога.") | dim | center);
+          days_elements.push_back(text("Нет данных расписания. Выберите группу в каталоге.") | dim | center);
         }
       } else {
         for (const auto& day : state.current_schedule->days) {
@@ -192,15 +199,17 @@ namespace client {
         }
       }
 
-      auto right_panel = vbox(std::move(days_elements)) | flex | yframe;
+      auto right_panel = vbox({
+          vbox(std::move(days_elements)) | flex | yframe,
+          separator(),
+          controls->Render() | center,
+      }) | flex;
 
       return hbox({
           left_panel,
           right_panel | flex,
       });
     });
-
-    return renderer;
   }
 
   Component TuiView::create_catalog_tab() {

@@ -105,7 +105,10 @@ namespace client {
       }
 
       if (task) {
-        task();
+        try {
+          task();
+        } catch (...) {
+        }
       }
     }
   }
