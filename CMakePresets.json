@@ -7,7 +7,10 @@
       "generator": "Unix Makefiles",
       "binaryDir": "${sourceDir}/build/${presetName}",
       "cacheVariables": {
-        "CMAKE_EXPORT_COMPILE_COMMANDS": "YES"
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "YES",
+        "RUZ_TRACKER_FETCH_DEPS": "ON",
+        "RUZ_TRACKER_BUILD_SERVER": "ON",
+        "RUZ_TRACKER_BUILD_CLIENT": "ON"
       }
     },
     {
@@ -15,15 +18,17 @@
       "inherits": "base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
-        "ENABLE_TESTS": "ON",
-        "ENABLE_SAN": "ON"
+        "RUZ_TRACKER_BUILD_TESTS": "ON",
+        "RUZ_TRACKER_ENABLE_SAN": "ON"
       }
     },
     {
       "name": "release",
       "inherits": "base",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release"
+        "CMAKE_BUILD_TYPE": "Release",
+        "RUZ_TRACKER_BUILD_TESTS": "OFF",
+        "RUZ_TRACKER_ENABLE_SAN": "OFF"
       }
     }
   ]
