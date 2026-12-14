@@ -195,9 +195,11 @@ namespace client {
           handle_unauthorized();
           return;
         }
+	{
         std::lock_guard<std::mutex> lock(state_mutex_);
         state_.is_loading = false;
         state_.status_message = "Ошибка загрузки избранного: " + res.error;
+	}
         notify_state_changed();
       }
     });
@@ -207,8 +209,10 @@ namespace client {
     api_->get_groups_async([this, alive = alive_](const ApiResult<std::vector<common::FacultyGroupEntry>>& res) {
       if (!*alive) return;
       if (res.is_ok()) {
+	{
         std::lock_guard<std::mutex> lock(state_mutex_);
         state_.faculties = res.data;
+	}
         notify_state_changed();
       } else if (res.status_code == 401) {
         handle_unauthorized();
@@ -218,8 +222,10 @@ namespace client {
     api_->get_teachers_async([this, alive = alive_](const ApiResult<common::TeachersResponse>& res) {
       if (!*alive) return;
       if (res.is_ok()) {
+	{
         std::lock_guard<std::mutex> lock(state_mutex_);
         state_.teachers = res.data.teachers;
+	}
         notify_state_changed();
       } else if (res.status_code == 401) {
         handle_unauthorized();
@@ -267,9 +273,11 @@ namespace client {
           handle_unauthorized();
           return;
         }
+	{
         std::lock_guard<std::mutex> lock(state_mutex_);
         state_.is_loading = false;
         state_.status_message = "Ошибка загрузки расписания: " + res.error;
+	}
         notify_state_changed();
       }
     };

@@ -120,7 +120,7 @@ namespace client {
               text(state.is_loading ? "Загрузка..." : state.status_message) |
                   color(state.is_loading ? Color::Yellow : Color::Green),
               filler(),
-              text("[1] Расписание  [2] Каталог  [Q] Выход ") | dim,
+              text("[1] Расписание  [2] Каталог  [ [ / ] ] Недели  [R] Обновить  [Q] Выход ") | dim,
           }),
           separator(),
           hbox({
@@ -349,11 +349,11 @@ namespace client {
         active_tab_ = 1;
         return true;
       }
-      if (event == Event::Character('[') || event == Event::Special({27, 91, 68})) { // Left
+      if (event == Event::Character('[') || event == Event::Character('{')) {
         controller_->prev_week();
         return true;
       }
-      if (event == Event::Character(']') || event == Event::Special({27, 91, 67})) { // Right
+      if (event == Event::Character(']') || event == Event::Character('}')) {
         controller_->next_week();
         return true;
       }
