@@ -8,7 +8,10 @@ namespace client {
   }
 
   AsyncApiClient::~AsyncApiClient() {
-    stop_flag_.store(true);
+    {
+      std::lock_guard<std::mutex> lock(queue_mutex_); 
+      stop_flag_.store(true);
+    }
     cv_.notify_all();
     if (worker_thread_.joinable()) {
       worker_thread_.join();
@@ -88,11 +91,15 @@ namespace client {
   }
 
   void AsyncApiClient::worker_loop() {
+    using namespace std::chrono_literals; 
+    
     while (!stop_flag_.load()) {
       std::function<void()> task;
       {
         std::unique_lock<std::mutex> lock(queue_mutex_);
-        cv_.wait(lock, [this]() { return stop_flag_.load() || !task_queue_.empty(); });
+        cv_.wait_for(lock, 50ms, [this]() {
+          return stop_flag_.load() || !task_queue_.empty();
+        });
 
         if (stop_flag_.load() && task_queue_.empty()) {
           break;
