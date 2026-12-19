@@ -399,7 +399,7 @@ TEST_F(ClientControllerTest, RefreshDataLoadsFavoritesAndCatalog) {
   ASSERT_EQ(state.teachers.size(), 1u);
   EXPECT_EQ(state.teachers[0].full_name, "Ivanov I.I.");
   EXPECT_EQ(fake->calls(),
-      (std::vector<std::string>{ "get_favorites", "get_groups", "get_teachers" }));
+      (std::vector<std::string>{ "get_favorites", "get_groups", "get_teachers", "get_changes" }));
 }
 
 TEST_F(ClientControllerTest, UnauthorizedCatalogRefreshesTheToken) {
