@@ -6,8 +6,6 @@
 
 namespace client_test {
 
-  // Polls the predicate until it becomes true or the timeout expires.
-  // The pause never exceeds the time that is left, so short timeouts are respected.
   template <typename Predicate>
   [[nodiscard]] bool wait_until(Predicate predicate,
       std::chrono::milliseconds timeout = std::chrono::seconds(3)) {

@@ -22,7 +22,6 @@ namespace client_test {
     return common::FavoritesResponse{ std::move(items) };
   }
 
-  // A schedule of the week that starts on `date_start` (RUZ format: "2026.12.07").
   [[nodiscard]] inline common::ScheduleResponse schedule_for_week(std::string date_start) {
     common::ScheduleResponse schedule;
     schedule.week.date_start = std::move(date_start);

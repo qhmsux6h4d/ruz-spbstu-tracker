@@ -8,7 +8,6 @@
 
 namespace client_test {
 
-  // A directory that exists for the lifetime of the object and is removed afterwards.
   class TempDir {
   public:
     TempDir() {
