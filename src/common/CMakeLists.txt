@@ -3,6 +3,7 @@ add_library(common_lib STATIC
     favorites_dto.cpp
     schedule_dto.cpp
     directory_dto.cpp
+    changes_dto.cpp
 )
 
 target_include_directories(common_lib

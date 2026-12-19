@@ -139,6 +139,7 @@ namespace client {
     {
       std::lock_guard<std::mutex> lock(state_mutex_);
       state_.favorites.clear();
+      state_.changes.clear();
       state_.current_schedule.reset();
       state_.active_target_id = 0;
       state_.active_target_name.clear();
@@ -157,6 +158,7 @@ namespace client {
   void ClientController::refresh_data() {
     load_favorites();
     load_catalog();
+    load_changes();
   }
 
   void ClientController::load_favorites() {
@@ -302,6 +304,38 @@ namespace client {
     if (id > 0) {
       load_schedule(std::move(type), id, std::move(name), std::move(date));
     }
+  }
+
+  void ClientController::load_changes() {
+    api_->get_changes_async([this, alive = alive_](const ApiResult<std::vector<common::ChangeItem>>& res) {
+      if (!*alive) return;
+      if (res.is_ok()) {
+        {
+          std::lock_guard<std::mutex> lock(state_mutex_);
+          state_.changes = res.data;
+        }
+        notify_state_changed();
+      } else if (res.status_code == 401) {
+        handle_unauthorized();
+      }
+    });
+  }
+
+  void ClientController::mark_change_read(int64_t change_id) {
+    api_->mark_change_read_async(change_id, [this, alive = alive_, change_id](const ApiResult<bool>& res) {
+      if (!*alive) return;
+      if (res.is_ok()) {
+        {
+          std::lock_guard<std::mutex> lock(state_mutex_);
+          std::erase_if(state_.changes, [change_id](const auto& item) {
+            return item.change_id == change_id;
+          });
+        }
+        notify_state_changed();
+      } else if (res.status_code == 401) {
+        handle_unauthorized();
+      }
+    });
   }
 
   void ClientController::next_week() {

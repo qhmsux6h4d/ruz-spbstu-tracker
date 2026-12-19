@@ -50,6 +50,8 @@ namespace client {
     std::vector<common::TeacherItem> teachers;
 
     std::unordered_set<std::string> important_lessons;
+
+    std::vector<common::ChangeItem> changes;
   };
 
   class ClientController {
@@ -86,6 +88,9 @@ namespace client {
 
     bool toggle_important_lesson(const common::LessonItem& lesson);
     bool is_lesson_important(const common::LessonItem& lesson) const;
+
+    void load_changes();
+    void mark_change_read(int64_t change_id);
 
     AppState get_state() const;
 

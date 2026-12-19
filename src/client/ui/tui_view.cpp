@@ -76,6 +76,22 @@ namespace client {
     if (selected_teacher_ >= static_cast<int>(teacher_labels_.size())) {
       selected_teacher_ = 0;
     }
+
+    // 4. Уведомления об изменениях
+    change_items_ = state.changes;
+    change_labels_.clear();
+    for (const auto& ch : change_items_) {
+      std::string target_name = ch.group.has_value() ? ("Гр. " + ch.group->name)
+                                : ch.teacher.has_value() ? ("Преп. " + ch.teacher->name)
+                                : "Расписание";
+      change_labels_.push_back(target_name + " | Изменение на неделе " + ch.week.date_start + " — " + ch.week.date_end);
+    }
+    if (change_labels_.empty()) {
+      change_labels_.push_back("(Нет новых уведомлений об изменениях)");
+    }
+    if (selected_change_ >= static_cast<int>(change_labels_.size())) {
+      selected_change_ = 0;
+    }
   }
 
   void TuiView::open_selected_schedule() {
@@ -98,6 +114,20 @@ namespace client {
         last_list_tab_ = 2;
         active_tab_ = 3;
       }
+    } else if (active_tab_ == 3) { // Уведомления
+      if (selected_change_ >= 0 && selected_change_ < static_cast<int>(change_items_.size())) {
+        const auto& ch = change_items_[selected_change_];
+        std::string type = ch.teacher.has_value() ? "teacher" : "group";
+        int64_t id = ch.teacher.has_value() ? ch.teacher->id : (ch.group.has_value() ? ch.group->id : 0);
+        std::string name = ch.teacher.has_value() ? ch.teacher->name : (ch.group.has_value() ? ch.group->name : "");
+        std::string date = ch.week.date_start;
+        std::replace(date.begin(), date.end(), '.', '-');
+        if (id > 0) {
+          controller_->load_schedule(type, id, name, date);
+          last_list_tab_ = 3;
+          active_tab_ = 4;
+        }
+      }
     }
   }
 
@@ -110,6 +140,11 @@ namespace client {
       }
       return text(name) | color(Color::GrayLight);
     };
+
+    std::string notif_label = "[4] Уведомления";
+    if (!state.changes.empty()) {
+      notif_label += " (" + std::to_string(state.changes.size()) + ")";
+    }
 
     return vbox({
         hbox({
@@ -124,6 +159,8 @@ namespace client {
             make_tab(1, "[2] Группы"),
             text("  "),
             make_tab(2, "[3] Преподаватели"),
+            text("  "),
+            make_tab(3, notif_label),
             text("  "),
             text("[R] Обновить") | color(Color::GrayLight),
             text("  "),
@@ -143,6 +180,8 @@ namespace client {
     } else if (active_tab_ == 1 || active_tab_ == 2) {
       hints.push_back(text("[a] Добавить в избранное    [s] Расписание    [Enter] Выбрать") | color(Color::YellowLight));
     } else if (active_tab_ == 3) {
+      hints.push_back(text("[p] Прошлая неделя    [c] Текущая    [n] Следующая    [*] Важное    [Esc] Назад к списку") | color(Color::YellowLight));
+    } else if (active_tab_ == 4) {
       hints.push_back(text("[p] Прошлая неделя    [c] Текущая    [n] Следующая    [*] Важное    [Esc] Назад к списку") | color(Color::YellowLight));
     }
 
@@ -269,6 +308,21 @@ namespace client {
     });
   }
 
+  Component TuiView::create_changes_tab() {
+    MenuOption opt;
+    opt.on_enter = [this]() { open_selected_schedule(); };
+    auto menu = Menu(&change_labels_, &selected_change_, opt);
+
+    return Renderer(menu, [this, menu]() {
+      sync_menus();
+      return vbox({
+          text(" УВЕДОМЛЕНИЯ ОБ ИЗМЕНЕНИЯХ РАСПИСАНИЯ ") | bold | color(Color::YellowLight),
+          separator(),
+          menu->Render() | vscroll_indicator | frame | flex,
+      }) | border | flex;
+    });
+  }
+
   Component TuiView::create_schedule_view() {
     auto dummy = Container::Vertical({});
 
@@ -316,9 +370,10 @@ namespace client {
     auto tab_favs = create_favorites_tab();
     auto tab_grps = create_groups_tab();
     auto tab_tchs = create_teachers_tab();
+    auto tab_changes = create_changes_tab();
     auto tab_sched = create_schedule_view();
 
-    auto tab_content = Container::Tab({tab_favs, tab_grps, tab_tchs, tab_sched}, &active_tab_);
+    auto tab_content = Container::Tab({tab_favs, tab_grps, tab_tchs, tab_changes, tab_sched}, &active_tab_);
 
     auto main_renderer = Renderer(tab_content, [this, tab_content]() {
       return vbox({
@@ -329,63 +384,48 @@ namespace client {
     });
 
     auto global_handler = CatchEvent(main_renderer, [this](Event event) {
-      // Выход: q / Q / Esc (если не в расписании)
       if (event == Event::Character('q') || event == Event::Character('Q') ||
           event == Event::Character("й") || event == Event::Character("Й")) {
         screen_.ExitLoopClosure()();
         return true;
       }
 
-      // Переключение вкладок: 1, 2, 3
-      if (event == Event::Character('1')) {
-        active_tab_ = 0;
-        return true;
-      }
-      if (event == Event::Character('2')) {
-        active_tab_ = 1;
-        return true;
-      }
-      if (event == Event::Character('3')) {
-        active_tab_ = 2;
-        return true;
-      }
+      if (event == Event::Character('1')) { active_tab_ = 0; return true; }
+      if (event == Event::Character('2')) { active_tab_ = 1; return true; }
+      if (event == Event::Character('3')) { active_tab_ = 2; return true; }
+      if (event == Event::Character('4')) { active_tab_ = 3; return true; }
 
-      // Обновить: r / R / к / К
       if (event == Event::Character('r') || event == Event::Character('R') ||
           event == Event::Character("к") || event == Event::Character("К")) {
         controller_->refresh_data();
-        if (active_tab_ == 3) {
+        if (active_tab_ == 4) {
           controller_->reload_current_schedule();
         }
         return true;
       }
 
-      // Режим [3] Экран расписания
-      if (active_tab_ == 3) {
+      // Экран расписания (active_tab_ == 4)
+      if (active_tab_ == 4) {
         if (event == Event::Escape || event == Event::Character('b') || event == Event::Character('B') ||
             event == Event::Character("и") || event == Event::Character("И")) {
-          active_tab_ = last_list_tab_; // Возврат назад к списку
+          active_tab_ = last_list_tab_;
           return true;
         }
-        // [p] Прошлая неделя (p / P / з / З)
         if (event == Event::Character('p') || event == Event::Character('P') ||
             event == Event::Character("з") || event == Event::Character("З")) {
           controller_->prev_week();
           return true;
         }
-        // [c] Текущая неделя (c / C / с / С)
         if (event == Event::Character('c') || event == Event::Character('C') ||
             event == Event::Character("с") || event == Event::Character("С")) {
           controller_->reset_to_current_week();
           return true;
         }
-        // [n] Следующая неделя (n / N / т / Т)
         if (event == Event::Character('n') || event == Event::Character('N') ||
             event == Event::Character("т") || event == Event::Character("Т")) {
           controller_->next_week();
           return true;
         }
-        // [*] или [Пробел] — отметить/снять важность первого занятия дня
         if (event == Event::Character(' ') || event == Event::Character('*')) {
           auto state = controller_->get_state();
           if (state.current_schedule.has_value()) {
@@ -400,16 +440,16 @@ namespace client {
         }
       }
 
-      // Режимы списков [0] Избранное, [1] Группы, [2] Преподаватели
-      if (active_tab_ >= 0 && active_tab_ <= 2) {
-        // [s] Открыть расписание (s / S / ы / Ы)
+      // Списки (0: Избранное, 1: Группы, 2: Преподаватели, 3: Уведомления)
+      if (active_tab_ >= 0 && active_tab_ <= 3) {
+        // [s] Открыть расписание
         if (event == Event::Character('s') || event == Event::Character('S') ||
             event == Event::Character("ы") || event == Event::Character("Ы")) {
           open_selected_schedule();
           return true;
         }
 
-        // [d] Удалить из избранного во вкладке [1] (d / D / в / В)
+        // [d] Удалить из избранного во вкладке [1]
         if (active_tab_ == 0 && (event == Event::Character('d') || event == Event::Character('D') ||
                                  event == Event::Character("в") || event == Event::Character("В"))) {
           if (selected_fav_ >= 0 && selected_fav_ < static_cast<int>(fav_items_.size())) {
@@ -418,7 +458,7 @@ namespace client {
           return true;
         }
 
-        // [a] Добавить в избранное во вкладках [2] и [3] (a / A / ф / Ф)
+        // [a] Добавить в избранное во вкладках [2] и [3]
         if ((active_tab_ == 1 || active_tab_ == 2) &&
             (event == Event::Character('a') || event == Event::Character('A') ||
              event == Event::Character("ф") || event == Event::Character("Ф"))) {
@@ -426,6 +466,17 @@ namespace client {
             controller_->add_favorite("group", group_data_[selected_group_].first);
           } else if (active_tab_ == 2 && selected_teacher_ >= 0 && selected_teacher_ < static_cast<int>(teacher_data_.size())) {
             controller_->add_favorite("teacher", teacher_data_[selected_teacher_].first);
+          }
+          return true;
+        }
+
+        // [m] Пометить прочитанным во вкладке [4]
+        if (active_tab_ == 3 && (event == Event::Character('m') || event == Event::Character('M') ||
+                                 event == Event::Character("ь") || event == Event::Character("Ь") ||
+                                 event == Event::Character('d') || event == Event::Character('D') ||
+                                 event == Event::Character("в") || event == Event::Character("В"))) {
+          if (selected_change_ >= 0 && selected_change_ < static_cast<int>(change_items_.size())) {
+            controller_->mark_change_read(change_items_[selected_change_].change_id);
           }
           return true;
         }

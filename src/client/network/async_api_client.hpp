@@ -25,6 +25,8 @@ namespace client {
     using ScheduleCallback = std::function<void(const ApiResult<common::ScheduleResponse>&)>;
     using GroupsCallback = std::function<void(const ApiResult<std::vector<common::FacultyGroupEntry>>&)>;
     using TeachersCallback = std::function<void(const ApiResult<common::TeachersResponse>&)>;
+    using ChangesCallback = std::function<void(const ApiResult<std::vector<common::ChangeItem>>&)>;
+    using MarkReadCallback = std::function<void(const ApiResult<bool>&)>;
 
     explicit AsyncApiClient(std::shared_ptr<IApiClient> sync_client);
     ~AsyncApiClient();
@@ -40,6 +42,8 @@ namespace client {
     void get_teacher_schedule_async(int64_t teacher_id, std::string date, ScheduleCallback callback);
     void get_groups_async(GroupsCallback callback);
     void get_teachers_async(TeachersCallback callback);
+    void get_changes_async(ChangesCallback callback);
+    void mark_change_read_async(int64_t change_id, MarkReadCallback callback);
 
   private:
     void enqueue_task(std::function<void()> task);

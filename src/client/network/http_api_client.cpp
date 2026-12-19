@@ -185,4 +185,28 @@ namespace client {
     return parse_json_response<common::TeachersResponse>(res, 200);
   }
 
+  ApiResult<std::vector<common::ChangeItem>> HttpApiClient::get_changes() {
+    httplib::Client cli(host_, port_);
+    cli.set_connection_timeout(timeout_);
+    cli.set_read_timeout(timeout_);
+
+    auto res = cli.Get("/api/v1/changes", make_headers());
+    return parse_json_response<std::vector<common::ChangeItem>>(res, 200);
+  }
+
+  ApiResult<bool> HttpApiClient::mark_change_read(int64_t change_id) {
+    httplib::Client cli(host_, port_);
+    cli.set_connection_timeout(timeout_);
+    cli.set_read_timeout(timeout_);
+
+    auto res = cli.Post("/api/v1/changes/" + std::to_string(change_id) + "/read", make_headers(), "", "application/json");
+    if (!res) {
+      return ApiResult<bool>::fail("Connection failed: " + httplib::to_string(res.error()));
+    }
+    if (res->status == 200 || res->status == 204) {
+      return ApiResult<bool>::ok(true, res->status);
+    }
+    return ApiResult<bool>::fail("Server error (" + std::to_string(res->status) + "): " + res->body, res->status);
+  }
+
 }

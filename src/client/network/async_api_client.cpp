@@ -120,4 +120,18 @@ namespace client {
     }
   }
 
+  void AsyncApiClient::get_changes_async(ChangesCallback callback) {
+    enqueue_task([this, cb = std::move(callback)]() {
+      auto res = client_->get_changes();
+      if (cb) cb(res);
+    });
+  }
+
+  void AsyncApiClient::mark_change_read_async(int64_t change_id, MarkReadCallback callback) {
+    enqueue_task([this, id = change_id, cb = std::move(callback)]() {
+      auto res = client_->mark_change_read(id);
+      if (cb) cb(res);
+    });
+  }
+
 }

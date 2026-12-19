@@ -7,6 +7,7 @@
 
 #include <client/network/api_result.hpp>
 #include <common/auth_dto.hpp>
+#include <common/changes_dto.hpp>
 #include <common/directory_dto.hpp>
 #include <common/favorites_dto.hpp>
 #include <common/schedule_dto.hpp>
@@ -35,6 +36,10 @@ namespace client {
     // Каталог
     virtual ApiResult<std::vector<common::FacultyGroupEntry>> get_groups() = 0;
     virtual ApiResult<common::TeachersResponse> get_teachers() = 0;
+
+    // Изменения расписания и уведомления
+    virtual ApiResult<std::vector<common::ChangeItem>> get_changes() = 0;
+    virtual ApiResult<bool> mark_change_read(int64_t change_id) = 0;
   };
 
 }

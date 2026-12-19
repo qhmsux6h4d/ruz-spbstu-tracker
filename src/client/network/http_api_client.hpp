@@ -32,6 +32,9 @@ namespace client {
     ApiResult<std::vector<common::FacultyGroupEntry>> get_groups() override;
     ApiResult<common::TeachersResponse> get_teachers() override;
 
+    ApiResult<std::vector<common::ChangeItem>> get_changes() override;
+    ApiResult<bool> mark_change_read(int64_t change_id) override;
+
   protected:
     httplib::Headers make_headers() const;
 
