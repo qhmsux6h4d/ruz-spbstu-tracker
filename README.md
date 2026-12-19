@@ -668,93 +668,10 @@ GET /api/v1/groups/40527/schedule?date=2026-12-07
 #### `GET /api/v1/changes`
 
 Получение списка обнаруженных изменений расписания.
-
-**Предлагаемый формат успешного ответа:** `200 OK`.
-
-```json
-{
-  "changes": [
-    {
-      "id": 1,
-      "entity": {
-        "type": "group",
-        "id": 40527,
-        "name": "5132703/20101"
-      },
-      "detected_at": "2026-12-10T12:30:00Z",
-      "lesson_date": "2026-12-07",
-      "subject": "Математика",
-      "change_type": "updated",
-      "description": "Изменилось время проведения занятия",
-      "before": {
-        "time_start": "09:00",
-        "time_end": "10:20"
-      },
-      "after": {
-        "time_start": "10:30",
-        "time_end": "11:50"
-      }
-    }
-  ]
-}
-```
-
-<table align="center">
-  <thead>
-    <tr>
-      <th>Поле</th>
-      <th>Тип</th>
-      <th>Описание</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td><code>id</code></td>
-      <td>integer</td>
-      <td>Идентификатор обнаруженного изменения.</td>
-    </tr>
-    <tr>
-      <td><code>entity</code></td>
-      <td>object</td>
-      <td>Группа или преподаватель, расписание которого изменилось.</td>
-    </tr>
-    <tr>
-      <td><code>detected_at</code></td>
-      <td>string</td>
-      <td>Дата и время обнаружения изменения в формате ISO 8601.</td>
-    </tr>
-    <tr>
-      <td><code>lesson_date</code></td>
-      <td>string</td>
-      <td>Дата занятия.</td>
-    </tr>
-    <tr>
-      <td><code>subject</code></td>
-      <td>string</td>
-      <td>Название учебного предмета.</td>
-    </tr>
-    <tr>
-      <td><code>change_type</code></td>
-      <td>string</td>
-      <td>Тип изменения: <code>added</code>, <code>updated</code> или <code>removed</code>.</td>
-    </tr>
-    <tr>
-      <td><code>description</code></td>
-      <td>string</td>
-      <td>Текстовое описание изменения.</td>
-    </tr>
-    <tr>
-      <td><code>before</code></td>
-      <td>object / null</td>
-      <td>Состояние занятия до изменения.</td>
-    </tr>
-    <tr>
-      <td><code>after</code></td>
-      <td>object / null</td>
-      <td>Состояние занятия после изменения.</td>
-    </tr>
-  </tbody>
-</table>
+Возвращает расписания, по которым зафиксированы изменения, в формате, совпадающем с
+форматом ответов `GET /api/v1/groups/{id}/schedule` и `GET /api/v1/teachers/{id}/schedule`
+из раздела 3. Сервер фиксирует факт изменения расписания по хешу содержимого и создаёт запись
+уведомления.
 
 ---
 
@@ -797,56 +714,142 @@ GET /api/v1/groups/40527/schedule?date=2026-12-07
 
 ## Структура базы данных
 
+Схема спроектирована так, чтобы:
+
+- хранить справочники групп, преподавателей и факультетов;
+- хранить снимок расписания на неделю в `jsonb`, не привязываясь жёстко к полям внешнего API;
+- поддерживать единый механизм избранного и расписания для групп и преподавателей;
+- фиксировать факт изменения расписания по хешу.
+
+### `users`
+
 <div align="center">
-  <table align="center">
-    <thead>
-      <tr>
-        <th>Таблица</th>
-        <th>Описание</th>
-        <th>Поля</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td><code>users</code></td>
-        <td>Пользователи сервиса</td>
-        <td><code>id</code> (PK), <code>username</code>, <code>created_at</code></td>
-      </tr>
-      <tr>
-        <td><code>groups</code></td>
-        <td>Учебные группы</td>
-        <td><code>id</code> (PK), <code>name</code></td>
-      </tr>
-      <tr>
-        <td><code>teachers</code></td>
-        <td>Преподаватели</td>
-        <td><code>id</code> (PK), <code>name</code></td>
-      </tr>
-      <tr>
-        <td><code>favorites</code></td>
-        <td>Избранные объекты пользователей</td>
-        <td><code>id</code> (PK), <code>user_id</code> (FK), <code>group_id</code> (FK, nullable), <code>teacher_id</code> (FK, nullable), <code>created_at</code></td>
-      </tr>
-      <tr>
-        <td><code>lessons</code></td>
-        <td>Актуальные занятия в расписании</td>
-        <td><code>id</code> (PK), <code>group_id</code> (FK), <code>teacher_id</code> (FK), <code>name</code>, <code>start_time</code>, <code>end_time</code>, <code>location</code></td>
-      </tr>
-      <tr>
-        <td><code>changes</code></td>
-        <td>История обнаруженных изменений</td>
-        <td><code>id</code> (PK), <code>lesson_id</code> (FK), <code>change_type</code>, <code>old_data</code>, <code>new_data</code>, <code>detected_at</code></td>
-      </tr>
-      <tr>
-        <td><code>notifications</code></td>
-        <td>Уведомления для пользователей</td>
-        <td><code>id</code> (PK), <code>user_id</code> (FK), <code>change_id</code> (FK), <code>created_at</code>, <code>is_read</code></td>
-      </tr>
-    </tbody>
-  </table>
+
+| Поле | Тип | Ограничения | Описание |
+|---|---|---|---|
+| `id` | `bigint` | `PK`, `generated always as identity` | Идентификатор пользователя |
+| `name` | `text` | `not null`, `unique`, `check (length(trim(name)) > 0)` | Имя пользователя (в API — `username`) |
+| `token` | `text` | `not null`, `unique`, `check (length(token) > 0)` | Токен аутентификации |
+
 </div>
 
-Схема БД и обоснование соответствия нефункциональным требованиям
+### `faculties`
+
+<div align="center">
+
+| Поле | Тип | Ограничения | Описание |
+|---|---|---|---|
+| `id` | `bigint` | `PK`, `generated always as identity` | Идентификатор факультета |
+| `ruz_id` | `integer` | `unique`, `not null` | Идентификатор факультета во внешнем API |
+| `name` | `text` |  | Полное название факультета |
+| `abbr` | `text` |  | Сокращённое название факультета |
+
+</div>
+
+### `groups`
+
+<div align="center">
+
+| Поле | Тип | Ограничения | Описание |
+|---|---|---|---|
+| `id` | `bigint` | `PK`, `generated always as identity` | Внутренний идентификатор группы |
+| `faculty_id` | `bigint` | `not null`, `references faculties(id)` | Факультет |
+| `ruz_id` | `integer` | `unique`, `not null` | Идентификатор группы во внешнем API |
+| `data` | `jsonb` | `not null` | Полезная нагрузка из внешнего API: `name`, `level`, `type`, `kind`, `spec`, `year` |
+
+</div>
+
+### `professors`
+
+<div align="center">
+
+| Поле | Тип | Ограничения | Описание |
+|---|---|---|---|
+| `id` | `bigint` | `PK`, `generated always as identity` | Внутренний идентификатор преподавателя |
+| `ruz_id` | `integer` | `unique`, `not null` | Идентификатор преподавателя во внешнем API |
+| `data` | `jsonb` | `not null` | Полезная нагрузка из внешнего API: `ruz_oid`, `full_name`, `first_name`, `middle_name`, `last_name`, `grade`, `chair` |
+
+</div>
+
+### `favourites`
+
+<div align="center">
+
+| Поле | Тип | Ограничения | Описание |
+|---|---|---|---|
+| `id` | `bigint` | `PK`, `generated always as identity` | Идентификатор записи избранного |
+| `user_id` | `bigint` | `not null`, `references users(id)` | Пользователь |
+| `group_id` | `bigint` | `references groups(id)` | Группа (nullable) |
+| `professor_id` | `bigint` | `references professors(id)` | Преподаватель (nullable) |
+
+</div>
+
+Ограничения:
+
+```sql
+CHECK (num_nulls(group_id, professor_id) = 1);
+
+CREATE UNIQUE INDEX favourites_user_group_uq
+  ON favourites (user_id, group_id)
+  WHERE group_id IS NOT NULL;
+
+CREATE UNIQUE INDEX favourites_user_professor_uq
+  ON favourites (user_id, professor_id)
+  WHERE professor_id IS NOT NULL;
+```
+
+### `schedule`
+
+<div align="center">
+
+| Поле | Тип | Ограничения | Описание |
+|---|---|---|---|
+| `id` | `bigint` | `PK`, `generated always as identity` | Идентификатор снимка расписания |
+| `group_id` | `bigint` | `references groups(id)` | Группа (nullable) |
+| `professor_id` | `bigint` | `references professors(id)` | Преподаватель (nullable) |
+| `date_start` | `timestamp` |  | Начало недели расписания |
+| `date_end` | `timestamp` |  | Конец недели расписания |
+| `is_odd` | `boolean` |  | Признак нечётной недели |
+| `days` | `jsonb` |  | Содержимое расписания по дням и занятиям |
+| `days_hash` | `text` |  | Хеш канонизированного `days` |
+| `updated_at` | `timestamptz` |  | Время последнего обновления снимка |
+
+</div>
+
+Ограничения:
+
+```sql
+CHECK (num_nulls(group_id, professor_id) = 1);
+
+CREATE UNIQUE INDEX schedule_group_date_uq
+  ON schedule (group_id, date_start)
+  WHERE group_id IS NOT NULL;
+
+CREATE UNIQUE INDEX schedule_professor_date_uq
+  ON schedule (professor_id, date_start)
+  WHERE professor_id IS NOT NULL;
+```
+
+### `notifications`
+
+<div align="center">
+
+| Поле | Тип | Ограничения | Описание |
+|---|---|---|---|
+| `id` | `bigint` | `PK`, `generated always as identity` | Идентификатор уведомления |
+| `user_id` | `bigint` | `not null`, `references users(id)` | Получатель |
+| `schedule_id` | `bigint` | `not null`, `references schedule(id)` | Снимок расписания |
+| `created_at` | `timestamptz` |  | Время создания уведомления |
+| `read_at` | `timestamptz` |  | Время прочтения (`NULL`, если не прочитано) |
+
+</div>
+
+Ограничение:
+
+```sql
+CREATE UNIQUE INDEX notifications_user_schedule_uq
+  ON notifications (user_id, schedule_id);
+```
 
 ---
 
