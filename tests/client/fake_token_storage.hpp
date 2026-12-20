@@ -10,7 +10,6 @@
 
 namespace client_test {
 
-  // Token storage kept in memory. set_fail_save() simulates a disk write error.
   class FakeTokenStorage : public client::ITokenStorage {
   public:
     [[nodiscard]] std::optional<std::string> load_token() override {

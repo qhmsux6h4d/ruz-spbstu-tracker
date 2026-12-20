@@ -30,8 +30,6 @@ namespace {
 
 }
 
-// --- token ---
-
 TEST_F(HttpApiClientTest, ReturnsTokenOnOk) {
   server.respond_with("POST", "/api/v1/auth/token", 200, R"({"token": "abc"})");
 
@@ -102,8 +100,6 @@ TEST_F(HttpApiClientTest, ReportsPlainTextServerError) {
   EXPECT_EQ(result.status_code, 500);
 }
 
-// --- authorization header ---
-
 TEST_F(HttpApiClientTest, SendsBearerTokenOnceItIsSet) {
   server.respond_with("GET", "/api/v1/favorites", 200, kFavoritesJson);
   auto client = server.make_client();
@@ -129,8 +125,6 @@ TEST_F(HttpApiClientTest, ClearedTokenIsNotSentAnymore) {
 
   EXPECT_FALSE(server.requests().at(0).has_authorization);
 }
-
-// --- favorites ---
 
 TEST_F(HttpApiClientTest, ParsesFavorites) {
   server.respond_with("GET", "/api/v1/favorites", 200, kFavoritesJson);
@@ -194,7 +188,7 @@ TEST_F(HttpApiClientTest, DeleteFavoriteAcceptsOk) {
 }
 
 TEST_F(HttpApiClientTest, DeleteFavoriteReportsFailure) {
-  auto result = server.make_client().delete_favorite(99); // the server answers 404
+  auto result = server.make_client().delete_favorite(99);
 
   EXPECT_FALSE(result.is_ok());
   EXPECT_EQ(result.status_code, 404);
@@ -210,8 +204,6 @@ TEST_F(HttpApiClientTest, UnauthorizedResponseKeepsStatusCode) {
   EXPECT_EQ(result.status_code, 401);
   EXPECT_EQ(result.error, "Unauthorized");
 }
-
-// --- schedule ---
 
 TEST_F(HttpApiClientTest, RequestsGroupScheduleWithoutDate) {
   server.respond_with("GET", "/api/v1/groups/33/schedule", 200, kScheduleJson);
@@ -254,8 +246,6 @@ TEST_F(HttpApiClientTest, ScheduleFailsOnMalformedBody) {
   EXPECT_NE(result.error.find("Failed to parse response JSON"), std::string::npos);
 }
 
-// --- catalog ---
-
 TEST_F(HttpApiClientTest, ParsesGroupCatalog) {
   server.respond_with("GET", "/api/v1/groups", 200, R"([
       {"faculty": {"id": 125, "name": "Institute", "abbr": "INS"},
@@ -288,8 +278,6 @@ TEST_F(HttpApiClientTest, CatalogReportsServerError) {
   EXPECT_FALSE(result.is_ok());
   EXPECT_EQ(result.error, "Server error (500): boom");
 }
-
-// --- connection problems ---
 
 TEST(HttpApiClientConnection, ReportsConnectionFailureForEveryEndpoint) {
   client::HttpApiClient client("127.0.0.1", client_test::unused_port(),

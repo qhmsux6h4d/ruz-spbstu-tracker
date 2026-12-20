@@ -25,7 +25,6 @@ using client_test::token_ok;
 
 namespace {
 
-  // Collects the results that arrive from the background thread.
   template <typename T>
   class Collector {
   public:
@@ -65,9 +64,6 @@ namespace {
   using TokenCollector = Collector<common::AuthResponse>;
 
 }
-
-// In every test `async` is declared last, so it is destroyed first and its worker thread
-// is joined before the collectors and the fake go away.
 
 TEST(AsyncApiClient, ForwardsAuthTokenToTheSyncClient) {
   auto fake = std::make_shared<FakeApiClient>();
@@ -202,7 +198,6 @@ TEST(AsyncApiClient, DoesNotBlockTheCaller) {
   TokenCollector collector;
   client::AsyncApiClient async(fake);
 
-  // The request is stuck inside the API client, yet the call below returns at once.
   async.request_token_async("kate", collector.callback());
   ASSERT_TRUE(fake->wait_for_calls(1));
   EXPECT_EQ(collector.size(), 0u);

@@ -36,8 +36,6 @@ namespace client_test {
     return failure<common::AuthResponse>(std::move(message), status);
   }
 
-  // IApiClient without network. Every call is recorded as a short string such as
-  // "get_group_schedule:33:2026-12-07" and answered with a preset result.
   class FakeApiClient : public client::IApiClient {
   public:
     void set_auth_token(std::string token) override {
@@ -98,8 +96,6 @@ namespace client_test {
       return answer("mark_change_read:" + std::to_string(id), mark_change_read_result_);
     }
 
-    // --- preset answers ---
-
     void set_token_result(TokenResult result) {
       std::lock_guard<std::mutex> lock(mutex_);
       token_result_ = std::move(result);
@@ -150,14 +146,11 @@ namespace client_test {
       mark_change_read_result_ = std::move(result);
     }
 
-    // --- recorded calls ---
-
     [[nodiscard]] std::vector<std::string> calls() const {
       std::lock_guard<std::mutex> lock(mutex_);
       return calls_;
     }
 
-    // Waits (without polling) until at least `count` calls have arrived.
     [[nodiscard]] bool wait_for_calls(
         std::size_t count, std::chrono::seconds timeout = std::chrono::seconds(3)) {
       std::unique_lock<std::mutex> lock(mutex_);
@@ -165,7 +158,6 @@ namespace client_test {
           lock, timeout, [this, count] { return calls_.size() >= count; });
     }
 
-    // While held, calls are recorded but not answered. Used to keep a request "in flight".
     void hold() {
       std::lock_guard<std::mutex> lock(mutex_);
       held_ = true;
@@ -185,7 +177,7 @@ namespace client_test {
       std::unique_lock<std::mutex> lock(mutex_);
       calls_.push_back(std::move(call));
       calls_cv_.notify_all();
-      // A held call waits for release(), but never longer than 5 seconds.
+
       resume_cv_.wait_for(lock, std::chrono::seconds(5), [this] { return !held_; });
       return preset;
     }

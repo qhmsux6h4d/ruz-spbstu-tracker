@@ -68,9 +68,6 @@ namespace {
       drain_async_queue();
     }
 
-    // The worker runs tasks one by one, so once this marker task has been executed, every
-    // earlier callback has fully returned. Note that the marker is recorded by the fake as
-    // a "get_teachers" call.
     void drain_async_queue() {
       std::promise<void> done;
       async->get_teachers_async([&done](const auto&) { done.set_value(); });
@@ -96,8 +93,6 @@ namespace {
           [](const AppState& state) { return state.current_schedule.has_value(); });
     }
 
-    // Members are destroyed in reverse order: the controller goes first,
-    // the async client (and its worker thread) is stopped last.
     std::shared_ptr<FakeApiClient> fake;
     std::shared_ptr<FakeTokenStorage> storage;
     std::shared_ptr<client::AsyncApiClient> async;
@@ -105,8 +100,6 @@ namespace {
   };
 
 }
-
-// --- authorization ---
 
 TEST_F(ClientControllerTest, InitialStateDescribesConfig) {
   const auto state = controller->get_state();
@@ -218,7 +211,6 @@ TEST_F(ClientControllerTest, NotifiesAboutEveryStateChange) {
 
   controller->start();
 
-  // CheckingLocal, then TokenLoaded
   EXPECT_EQ(notifications.load(), 2);
 }
 
@@ -241,14 +233,12 @@ TEST_F(ClientControllerTest, ResponseThatArrivesAfterDestructionIsIgnored) {
   controller->request_token_from_server();
   ASSERT_TRUE(fake->wait_for_calls(1));
 
-  controller.reset(); // the request is still in flight
+  controller.reset();
   fake->release();
-  drain_async_queue(); // waits until the late answer has been delivered
+  drain_async_queue();
 
   EXPECT_FALSE(storage->has_token());
 }
-
-// --- favorites ---
 
 TEST_F(ClientControllerTest, LoadFavoritesStoresListAndOpensTheFirstOne) {
   fake->set_favorites_result(ok(favorites_response({
@@ -350,9 +340,8 @@ TEST_F(ClientControllerTest, AddFavoriteFailureDoesNotReload) {
   controller->add_favorite("group", 33);
 
   ASSERT_TRUE(fake->wait_for_calls(1));
-  drain_async_queue(); // waits until the callback has finished
+  drain_async_queue();
 
-  // No "get_favorites" between the two: only the marker of drain_async_queue() follows.
   EXPECT_EQ(fake->calls(),
       (std::vector<std::string>{ "add_favorite:group:33", "get_teachers" }));
   EXPECT_FALSE(controller->get_state().is_loading);
@@ -377,8 +366,6 @@ TEST_F(ClientControllerTest, UnauthorizedAddFavoriteRefreshesTheToken) {
   EXPECT_EQ(fake->calls(),
       (std::vector<std::string>{ "add_favorite:group:33", "request_token:kate" }));
 }
-
-// --- catalog ---
 
 TEST_F(ClientControllerTest, RefreshDataLoadsFavoritesAndCatalog) {
   fake->set_groups_result(ok(std::vector<common::FacultyGroupEntry>{
@@ -406,8 +393,6 @@ TEST_F(ClientControllerTest, UnauthorizedCatalogRefreshesTheToken) {
   fake->set_groups_result(failure<std::vector<common::FacultyGroupEntry>>("Unauthorized", 401));
   fake->set_token_result(token_ok("new-token"));
 
-  // Keep the first answer back until both catalog requests are queued, otherwise the
-  // worker could handle the 401 (and queue the token request) before "get_teachers".
   fake->hold();
   controller->load_catalog();
   fake->release();
@@ -416,8 +401,6 @@ TEST_F(ClientControllerTest, UnauthorizedCatalogRefreshesTheToken) {
   EXPECT_EQ(fake->calls(),
       (std::vector<std::string>{ "get_groups", "get_teachers", "request_token:kate" }));
 }
-
-// --- schedule ---
 
 TEST_F(ClientControllerTest, LoadScheduleRequestsGroupScheduleForTheDate) {
   fake->set_group_schedule_result(ok(schedule_for_week("2026.12.07")));
@@ -550,8 +533,6 @@ TEST_F(ClientControllerTest, WeekNavigationWithoutOpenedTargetDoesNotAskServer) 
 
   EXPECT_TRUE(fake->calls().empty());
 }
-
-// --- important lessons ---
 
 TEST_F(ClientControllerTest, ToggleImportantLessonTurnsItOnAndOff) {
   EXPECT_FALSE(controller->is_lesson_important(lesson("Math")));

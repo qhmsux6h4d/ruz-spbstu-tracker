@@ -16,13 +16,11 @@
 
 namespace client_test {
 
-  // Local HTTP server that imitates the project server. Routes are registered with
-  // respond_with(); a request to any other route gets 404. Every request is recorded.
   class FakeHttpServer {
   public:
     struct Request {
       std::string method;
-      std::string target; // path together with the query string
+      std::string target;
       std::string body;
       std::string content_type;
       std::string authorization;
@@ -42,7 +40,6 @@ namespace client_test {
         throw std::runtime_error("failed to bind a port for the test server");
       thread_ = std::thread([this] { server_.listen_after_bind(); });
 
-      // Never wait for the server forever: a test must fail, not hang.
       const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
       while (!server_.is_running()) {
         if (std::chrono::steady_clock::now() > deadline) {
@@ -62,7 +59,6 @@ namespace client_test {
       thread_.join();
     }
 
-    // `path` is the request path without the query string, e.g. "/api/v1/favorites".
     void respond_with(const std::string& method, const std::string& path, int status,
         std::string body = "", std::string content_type = "application/json") {
       std::lock_guard<std::mutex> lock(mutex_);
@@ -110,7 +106,6 @@ namespace client_test {
     std::vector<Request> requests_;
   };
 
-  // A port nobody listens on.
   [[nodiscard]] inline uint16_t unused_port() {
     httplib::Server server;
     return static_cast<uint16_t>(server.bind_to_any_port("127.0.0.1"));

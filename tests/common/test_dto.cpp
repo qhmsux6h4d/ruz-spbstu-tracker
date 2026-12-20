@@ -3,9 +3,6 @@
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
 
-// Only the parts of from_json that contain decisions are tested here: defaults, nulls and
-// fallbacks. Plain serialization is not tested: that would test nlohmann/json.
-
 using nlohmann::json;
 
 TEST(Dto, LessonWithOnlyRequiredFieldsGetsDefaults) {
