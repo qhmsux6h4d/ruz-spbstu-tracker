@@ -29,8 +29,8 @@ namespace client {
 
     ftxui::Element render_header();
     ftxui::Element render_footer();
-    ftxui::Element render_lesson(const common::LessonItem& lesson, bool is_important);
-    ftxui::Element render_day(const common::DaySchedule& day);
+    ftxui::Element render_lesson(const common::LessonItem& lesson, bool is_important, bool is_focused);
+    ftxui::Element render_day(const common::DaySchedule& day, int& global_counter);
 
     void sync_menus();
     void open_selected_schedule();
@@ -38,9 +38,9 @@ namespace client {
     std::shared_ptr<ClientController> controller_;
     ftxui::ScreenInteractive screen_;
 
-    // 0 = [1] Избранное, 1 = [2] Группы, 2 = [3] Преподаватели, 3 = [4] Уведомления, 4 = Расписание
     int active_tab_ = 0;
     int last_list_tab_ = 0;
+    bool initial_data_loaded_ = false;
 
     int selected_fav_ = 0;
     std::vector<std::string> fav_labels_;
@@ -57,6 +57,9 @@ namespace client {
     int selected_change_ = 0;
     std::vector<std::string> change_labels_;
     std::vector<common::ChangeItem> change_items_;
+
+    int selected_schedule_lesson_ = 0;
+    std::vector<common::LessonItem> flat_schedule_lessons_;
   };
 
 }
